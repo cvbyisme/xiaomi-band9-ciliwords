@@ -4,10 +4,10 @@
     <text class="header" if="{{phase !== 'lexicon'}}">{{title}}</text>
     <scroll class="wordScroll" scroll-x="true" show="{{word}}"><text class="word">{{word}}</text></scroll>
     <div class="buttons" if="{{phase !== 'lexicon'}}">
-    <div class="row slot0 {{a && a.length < 10 ? 'secondary' : ''}} {{phase === 'home' ? 'primary' : ''}} {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{a || (phase === 'feedback' && right === 0)}}" onclick="pick(0)"><text class="label">{{phase === 'feedback' ? (right === 0 ? feedbackAnswer : '') : a}}</text></div>
-    <div class="row slot1 {{b && b.length < 10 ? 'secondary' : ''}} {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{b || (phase === 'feedback' && right === 1)}}" onclick="pick(1)"><text class="label">{{phase === 'feedback' ? (right === 1 ? feedbackAnswer : '') : b}}</text></div>
-    <div class="row slot2 {{c && c.length < 10 ? 'secondary' : ''}} {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{c || (phase === 'feedback' && right === 2)}}" onclick="pick(2)"><text class="label">{{phase === 'feedback' ? (right === 2 ? feedbackAnswer : '') : c}}</text></div>
-    <div class="row slot3 {{action && action.length < 10 ? 'secondary' : ''}} {{phase === 'feedback' ? 'primary' : ''}}" show="{{action}}" onclick="pick(3)"><text class="label">{{action}}</text></div>
+    <div class="row slot0 {{phase === 'home' ? 'primary' : ''}} {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{a || (phase === 'feedback' && right === 0)}}" onclick="pick(0)"><div class="homeButtonText"><text class="label">{{phase === 'feedback' ? (right === 0 ? feedbackAnswer : '') : (phase === 'home' ? '学新词' : a)}}</text><text class="countLabel" if="{{phase === 'home'}}">{{freshCount}} 词</text></div></div>
+    <div class="row slot1 {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{b || (phase === 'feedback' && right === 1)}}" onclick="pick(1)"><div class="homeButtonText"><text class="label">{{phase === 'feedback' ? (right === 1 ? feedbackAnswer : '') : (phase === 'home' ? '到期复习' : b)}}</text><text class="countLabel" if="{{phase === 'home'}}">{{dueCount}} 词</text></div></div>
+    <div class="row slot2 {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{c || (phase === 'feedback' && right === 2)}}" onclick="pick(2)"><text class="label">{{phase === 'feedback' ? (right === 2 ? feedbackAnswer : '') : c}}</text></div>
+    <div class="row slot3 {{phase === 'feedback' ? 'primary' : ''}}" show="{{action}}" onclick="pick(3)"><text class="label">{{action}}</text></div>
     </div>
     <div class="lex" if="{{phase === 'lexicon'}}">
       <scroll class="lexScroll" scroll-y="true">
@@ -3607,7 +3607,7 @@ function schedule(old, good, now) {
   return {s:s,d:d,last:now,due:now+(good ? Math.max(1,Math.round(s))*day : 600000)}
 }
 export default {
-  private: {title:'词粒',word:'读取中',a:'',b:'',c:'',action:'',cards:{},id:-1,right:-1,feedbackAnswer:'',reviewRun:false,phase:'loading',queue:[],total:0,correct:0,pageStyle:"background-color: #000000",prefs:{size:5,mode:"fsrs"},prefBusy:false,page:0,mastered:false,lexRows:[],lexCache:[],hasPrev:false,hasNext:false,filterLabel:"",masteredCount:0,totalWords:0,nextReviewText:"下次复习：暂无"},
+  private: {title:'词粒',word:'读取中',a:'',b:'',c:'',action:'',cards:{},id:-1,right:-1,feedbackAnswer:'',reviewRun:false,phase:'loading',queue:[],total:0,correct:0,pageStyle:"background-color: #000000",prefs:{size:5,mode:"fsrs"},prefBusy:false,page:0,mastered:false,lexRows:[],lexCache:[],lexDeck:null,freshCount:0,dueCount:0,hasPrev:false,hasNext:false,filterLabel:"",masteredCount:0,totalWords:0,nextReviewText:"下次复习：暂无"},
   onInit() {
     this.phase='loading';this.action=''
     storage.get({key:'cards-v2',default:'{}',success:value=>{try { this.cards=JSON.parse(value)||{} } catch(e) {} storage.get({key:"prefs-v1",default:"{}",success:v=>{try{this.prefs=Object.assign({},this.prefs,JSON.parse(v))}catch(e){} this.home()},fail:()=>this.home()})},fail:()=>{this.word='读取失败';this.action='重试';this.phase='retry'}})
@@ -3619,7 +3619,7 @@ export default {
   home() {
     const counts=this.available()
     this.pageStyle="background-color: "+'#000000';this.phase='home';this.title='词粒';this.word='背单词'
-    this.a='学新词 · '+counts.fresh.length;this.b='到期复习 · '+counts.due.length;this.c='词汇表';this.action='设置';this.nextReviewText=this.nextReviewLabel()
+    this.freshCount=counts.fresh.length;this.dueCount=counts.due.length;this.a='学新词';this.b='到期复习';this.c='词汇表';this.action='设置';this.nextReviewText=this.nextReviewLabel()
   },
   nextReviewLabel() {
     let soon=0
@@ -3645,23 +3645,25 @@ export default {
   },
   about() {
     this.phase="about";this.title="关于";this.word="词粒"
-    this.a="版本 0.6.0";this.b="作者：cvby";this.c="UI：无源流沙";this.action=""
+    this.a="版本 0.6.1";this.b="作者：cvby";this.c="UI：无源流沙";this.action=""
   },
   changeSetting(i) {
     if(i===3){this.about();return}
     if(i===2){this.phase="confirm";this.title="此操作不可撤销";this.word="清空进度？";this.a="";this.b="";this.c="";this.action="确认清空";return}
     if(this.prefBusy || i>1)return
     const key=["size","mode"][i]
-    const choices=[[5,10,15,20],["fsrs","ebb"]][i]
+    const choices=[[5,10,15,20,30,40,50,60,80,100],["fsrs","ebb"]][i]
     const updated=Object.assign({},this.prefs)
     updated[key]=choices[(choices.indexOf(updated[key])+1)%choices.length]
     this.prefBusy=true
     storage.set({key:'prefs-v1',value:JSON.stringify(updated),success:()=>{this.prefBusy=false;this.prefs=updated;if(this.phase==='settings')this.settings()},fail:()=>{this.prefBusy=false;if(this.phase==='settings')this.title='保存失败'}})
   },
-  toggleMastered() { if(this.phase!=='lexicon')return;this.page=0;this.mastered=!this.mastered;this.lexCache=[];this.lexicon() },
+  toggleMastered() { if(this.phase!=='lexicon')return;this.page=0;this.mastered=!this.mastered;this.lexCache=[];this.lexDeck=null;this.lexicon() },
   lexicon() {
     const now=Date.now()
-    const words=deck.map((entry,i)=>{
+    const lexDeck=this.lexDeck || (this.lexDeck=(()=>{const x=deck.slice();for(let n=x.length-1;n>0;n--){const j=Math.floor(Math.random()*(n+1));const t=x[n];x[n]=x[j];x[j]=t}return x})())
+    const words=lexDeck.map(entry=>{
+      const i=deck.indexOf(entry)
       const card=this.cards[i]
       if(!card || !card.s)return {entry,weight:0}
       const elapsed=Math.max(0,(now-card.last)/day)
@@ -3718,7 +3720,7 @@ export default {
   },
   pick(i) {
     if (this.phase==='retry' && i===3) {this.onInit();return}
-    if(this.phase==="home"){if(i===3)this.settings();else if(i===2){this.page=0;this.mastered=false;this.lexCache=[];this.lexicon()}else this.start(i);return}
+    if(this.phase==="home"){if(i===3)this.settings();else if(i===2){this.page=0;this.mastered=false;this.lexCache=[];this.lexDeck=null;this.lexicon()}else this.start(i);return}
     if(this.phase==="confirm"){if(i===3)this.reset();return}
     if(this.phase==="settings"){this.changeSetting(i);return}
     if(this.phase==="lexicon"){if(i===1)this.page--;else if(i===2)this.page++;else return;const pages=Math.ceil(this.lexCache.length/10);this.page=Math.max(0,Math.min(this.page,Math.max(0,pages-1)));this.lexRows=this.lexCache.slice(this.page*10,(this.page+1)*10);this.hasPrev=this.page>0;this.hasNext=this.page+1<pages;this.filterLabel='第 '+(pages?this.page+1:0)+'/'+pages+' 页';return}
@@ -3750,10 +3752,11 @@ export default {
 .word { min-width:300px; height:120px; text-align:center; color:#ffffff; font-size:62px; lines:1; }
 .row { width:324px; height:96px; margin-bottom:10px; border-radius:36px; background-color:#262626; align-items:center; justify-content:center; }
 .label { color:#ffffff; font-size:42px; }
+.homeButtonText { flex-direction:column; align-items:center; justify-content:center; }
+.countLabel { color:#dddddd; font-size:26px; text-align:center; }
 .nextReview { position:absolute; top:650px; width:320px; height:48px; text-align:center; color:#aaaaaa; font-size:26px; }
 .back { position:absolute; top:706px; left:58px; width:220px; height:82px; border-radius:36px; background-color:#262626; align-items:center; justify-content:center; }
-.secondary { width:250px; }
-.slot0.secondary,.slot1.secondary,.slot2.secondary,.slot3.secondary { left:37px; width:250px; }
+
 .primary { background-color:#B85A12; }
 .buttons { position:absolute; top:218px; left:6px; width:324px; height:450px; flex-direction:column; align-items:center; }
 .lex { position:absolute; top:105px; left:6px; width:324px; height:587px; flex-direction:column; align-items:center; }
@@ -3767,8 +3770,8 @@ export default {
 .navSpacer { width:150px; height:74px; flex-shrink:0; }
 .pageButton { width:150px; height:74px; flex-shrink:0; background-color:#262626; border-radius:36px; justify-content:center; align-items:center; }
 .answerOption { background-color:#B85A12; }
-.slot0 { position:absolute; top:0px; left:0px; }
-.slot1 { position:absolute; top:106px; left:0px; }
-.slot2 { position:absolute; top:212px; left:0px; }
-.slot3 { position:absolute; top:318px; left:37px; }
+.slot0 { position:absolute; top:0px; left:0px; width:324px; }
+.slot1 { position:absolute; top:106px; left:0px; width:324px; }
+.slot2 { position:absolute; top:212px; left:0px; width:324px; }
+.slot3 { position:absolute; top:318px; left:0px; width:324px; }
 </style>
