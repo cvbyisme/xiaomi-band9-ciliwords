@@ -2,11 +2,11 @@
   <div class="page" style="{{pageStyle}}">
     <text class="header" if="{{phase === 'lexicon'}}" onclick="toggleMastered">{{title}} ▽</text>
     <text class="header" if="{{phase !== 'lexicon'}}">{{title}}</text>
-    <text class="word" show="{{word}}">{{word}}</text>
+    <scroll class="wordScroll" scroll-x="true" show="{{word}}"><text class="word">{{word}}</text></scroll>
     <div class="buttons" if="{{phase !== 'lexicon'}}">
-    <div class="row slot0 {{phase === 'home' ? 'primary' : ''}} {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{a}}" onclick="pick(0)"><text class="label">{{a}}</text></div>
-    <div class="row slot1 {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{b}}" onclick="pick(1)"><text class="label">{{b}}</text></div>
-    <div class="row slot2 {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{c}}" onclick="pick(2)"><text class="label">{{c}}</text></div>
+    <div class="row slot0 {{phase === 'home' ? 'primary' : ''}} {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{a || (phase === 'feedback' && right === 0)}}" onclick="pick(0)"><text class="label">{{phase === 'feedback' ? (right === 0 ? feedbackAnswer : '') : a}}</text></div>
+    <div class="row slot1 {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{b || (phase === 'feedback' && right === 1)}}" onclick="pick(1)"><text class="label">{{phase === 'feedback' ? (right === 1 ? feedbackAnswer : '') : b}}</text></div>
+    <div class="row slot2 {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{c || (phase === 'feedback' && right === 2)}}" onclick="pick(2)"><text class="label">{{phase === 'feedback' ? (right === 2 ? feedbackAnswer : '') : c}}</text></div>
     <div class="row slot3 {{phase === 'feedback' ? 'primary' : ''}}" show="{{action}}" onclick="pick(3)"><text class="label">{{action}}</text></div>
     </div>
     <div class="lex" if="{{phase === 'lexicon'}}">
@@ -60,7 +60,7 @@ function schedule(old, good, now) {
   return {s:s,d:d,last:now,due:now+(good ? Math.max(1,Math.round(s))*day : 600000)}
 }
 export default {
-  private: {title:'词粒',word:'读取中',a:'',b:'',c:'',action:'',cards:{},id:-1,right:-1,phase:'loading',queue:[],total:0,correct:0,pageStyle:"background-color: #000000",prefs:{size:5,mode:"fsrs"},prefBusy:false,page:0,mastered:false,lexRows:[],hasPrev:false,hasNext:false,filterLabel:"",masteredCount:0,totalWords:0,nextReviewText:"下次复习：暂无"},
+  private: {title:'词粒',word:'读取中',a:'',b:'',c:'',action:'',cards:{},id:-1,right:-1,feedbackAnswer:'',reviewRun:false,phase:'loading',queue:[],total:0,correct:0,pageStyle:"background-color: #000000",prefs:{size:5,mode:"fsrs"},prefBusy:false,page:0,mastered:false,lexRows:[],hasPrev:false,hasNext:false,filterLabel:"",masteredCount:0,totalWords:0,nextReviewText:"下次复习：暂无"},
   onInit() {
     this.phase='loading';this.action=''
     storage.get({key:'cards-v1',default:'{}',success:value=>{try { this.cards=JSON.parse(value)||{} } catch(e) {} storage.get({key:"prefs-v1",default:"{}",success:v=>{try{this.prefs=Object.assign({},this.prefs,JSON.parse(v))}catch(e){} this.home()},fail:()=>this.home()})},fail:()=>{this.word='读取失败';this.action='重试';this.phase='retry'}})
@@ -78,11 +78,10 @@ export default {
     let soon=0
     deck.forEach((entry,i)=>{const card=this.cards[i];if(card&&card.s&&card.due>0&&(!soon||card.due<soon))soon=card.due})
     if(!soon)return '下次复习：暂无'
-    const left=soon-Date.now()
-    if(left<=0)return '下次复习：现在'
-    if(left<3600000)return '下次复习：约'+Math.ceil(left/60000)+'分钟后'
-    if(left<day)return '下次复习：约'+Math.ceil(left/3600000)+'小时后'
-    return '下次复习：'+new Date(soon).toLocaleString()
+    const dt=new Date(soon)
+    const hh=dt.getHours()<10?'0'+dt.getHours():''+dt.getHours()
+    const mm=dt.getMinutes()<10?'0'+dt.getMinutes():''+dt.getMinutes()
+    return '下次复习：'+(dt.getMonth()+1)+'月'+dt.getDate()+'日 '+hh+':'+mm
   },
   settings() {
     this.phase='settings';this.title='学习设置';this.word='设置'
@@ -99,7 +98,7 @@ export default {
   },
   about() {
     this.phase="about";this.title="关于";this.word="词粒"
-    this.a="版本 0.5.12";this.b="作者：cvby";this.c="UI：无源流沙";this.action=""
+    this.a="版本 0.5.13";this.b="作者：cvby";this.c="UI：无源流沙";this.action=""
   },
   changeSetting(i) {
     if(i===3){this.about();return}
@@ -142,17 +141,18 @@ export default {
   },
   start(i) {
     const counts=this.available()
+    this.reviewRun=i===1
     this.queue=(i===0 ? counts.fresh : counts.due).slice(0,this.prefs.size)
     this.total=this.queue.length;this.correct=0
     if (!this.total) {
-      this.phase='idle';this.word=i===0?'没有新词':'暂无到期词';this.a='';this.b='';this.c='';this.action='返回';return
+      this.phase='idle';this.word=i===0?'没有新词':'暂无到期词';this.a='';this.b='';this.c='';this.action='';return
     }
     this.next()
   },
   next() {
     this.pageStyle="background-color: #000000"
     if (!this.queue.length) {
-      this.phase='idle';this.title='本组完成';this.word=this.correct+' / '+this.total;this.a='';this.b='';this.c='';this.action='返回首页';return
+      this.phase='idle';this.title='本组完成';this.word=this.correct+' / '+this.total;this.a='';this.b='';this.c='';this.action='下一组';return
     }
     this.title=(this.total-this.queue.length+1)+' / '+this.total
     this.id=this.queue[0]
@@ -171,7 +171,7 @@ export default {
     if(this.phase==="confirm"){if(i===3)this.reset();return}
     if(this.phase==="settings"){this.changeSetting(i);return}
     if(this.phase==="lexicon"){if(i===1)this.page--;else if(i===2)this.page++;else return;this.lexicon();return}
-    if (this.phase==='idle' && i===3) {this.home();return}
+    if (this.phase==='idle' && i===3) {this.start(this.reviewRun?1:0);return}
     if (this.phase==='feedback' && i===3) {this.next();return}
     if (this.phase!=='quiz') return
     const good=i===this.right
@@ -187,7 +187,7 @@ export default {
     this.phase='saving'
     storage.set({key:'cards-v1',value:JSON.stringify(updated),success:()=>{
       this.cards=updated;this.queue=this.queue.slice(1);this.correct+=good?1:0
-      this.pageStyle="background-color: "+(good?"#123A24":i===3?"#4A390B":"#481A20");this.title=good?"答对了":i===3?"不认识":"答错了";this.a=deck[this.id][1];this.b='';this.c='';this.action=this.queue.length?'下一词':'看结果';this.phase='feedback'
+      this.pageStyle="background-color: "+(good?"#123A24":i===3?"#4A390B":"#481A20");this.title=good?"答对了":i===3?"不认识":"答错了";this.feedbackAnswer=deck[this.id][1];this.a='';this.b='';this.c='';this.action=this.queue.length?'下一词':'看结果';this.phase='feedback'
     },fail:()=>{this.title='保存失败 · 请重试';this.phase='quiz'}})
   }
 }
@@ -195,14 +195,15 @@ export default {
 <style>
 .page { width:336px; height:840px; padding-top:60px; flex-direction:column; align-items:center; background-color:#000000; }
 .header { height:62px; width:324px; text-align:center; color:#aaaaaa; font-size:32px; }
-.word { height:120px; width:300px; text-align:center; color:#ffffff; font-size:62px; lines:1; }
+.wordScroll { height:120px; width:320px; margin-left:8px; margin-right:8px; }
+.word { min-width:300px; height:120px; text-align:center; color:#ffffff; font-size:62px; lines:1; }
 .row { width:324px; height:96px; margin-bottom:10px; border-radius:36px; background-color:#262626; align-items:center; justify-content:center; }
 .label { color:#ffffff; font-size:42px; }
 .nextReview { position:absolute; top:650px; width:320px; height:48px; text-align:center; color:#aaaaaa; font-size:26px; }
 .back { position:absolute; top:706px; left:58px; width:220px; height:82px; border-radius:36px; background-color:#262626; align-items:center; justify-content:center; }
 .secondary { width:250px; }
 .slot3.secondary { left:37px; }
-.primary { background-color:#0D6EFF; }
+.primary { background-color:#B85A12; }
 .buttons { position:absolute; top:218px; left:6px; width:324px; height:450px; flex-direction:column; align-items:center; }
 .lex { position:absolute; top:105px; left:6px; width:324px; height:587px; flex-direction:column; align-items:center; }
 .lexScroll { width:324px; height:431px; flex-direction:column; }
@@ -211,10 +212,12 @@ export default {
 .entryDetail { color:#dddddd; font-size:32px; }
 .nav { width:324px; height:74px; flex-shrink:0; flex-direction:row; justify-content:space-between; align-items:center; }
 .navSpacer { width:150px; height:74px; flex-shrink:0; }
+.navSpacer { width:150px; height:74px; flex-shrink:0; }
+.navSpacer { width:150px; height:74px; flex-shrink:0; }
 .pageButton { width:150px; height:74px; flex-shrink:0; background-color:#262626; border-radius:36px; justify-content:center; align-items:center; }
-.answerOption { background-color:#0D6EFF; }
+.answerOption { background-color:#B85A12; }
 .slot0 { position:absolute; top:0px; left:0px; }
 .slot1 { position:absolute; top:106px; left:0px; }
 .slot2 { position:absolute; top:212px; left:0px; }
-.slot3 { position:absolute; top:318px; left:0px; }
+.slot3 { position:absolute; top:318px; left:37px; }
 </style>
