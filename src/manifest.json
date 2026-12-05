@@ -1,0 +1,1 @@
+{"package":"com.cvby.cili","name":"词粒","versionName":"0.5.10","versionCode":15,"minPlatformVersion":1100,"icon":"/common/icon.png","deviceTypeList":["watch"],"features":[{"name":"system.storage"}],"config":{"designWidth":336},"router":{"entry":"pages/index","pages":{"pages/index":{"component":"index"}}}}
