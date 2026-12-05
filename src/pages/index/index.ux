@@ -7,14 +7,14 @@
     <div class="row slot0 {{phase === 'home' ? 'primary' : ''}} {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{a}}" onclick="pick(0)"><text class="label">{{a}}</text></div>
     <div class="row slot1 {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{b}}" onclick="pick(1)"><text class="label">{{b}}</text></div>
     <div class="row slot2 {{phase === 'quiz' ? 'answerOption' : ''}}" show="{{c}}" onclick="pick(2)"><text class="label">{{c}}</text></div>
-    <div class="row slot3 secondary {{phase === 'feedback' ? 'primary' : ''}}" show="{{action}}" onclick="pick(3)"><text class="label">{{action}}</text></div>
+    <div class="row slot3 {{phase === 'feedback' ? 'primary' : ''}}" show="{{action}}" onclick="pick(3)"><text class="label">{{action}}</text></div>
     </div>
     <div class="lex" if="{{phase === 'lexicon'}}">
       <scroll class="lexScroll" scroll-y="true">
       <div class="entry" for="{{lexRows}}"><text class="entryWord">{{$item.word}}</text><text class="entryDetail">{{$item.detail}}</text></div>
       <text class="entryDetail" show="{{!lexRows.length}}">暂无已学习词条</text>
       </scroll>
-      <div class="nav"><div class="pageButton" if="{{hasPrev}}" onclick="pick(1)"><text class="label">&lt;</text></div><div class="pageButton nextPage" if="{{hasNext}}" onclick="pick(2)"><text class="label">&gt;</text></div></div>
+      <div class="nav"><div class="navSpacer" if="{{!hasPrev}}"></div><div class="pageButton" if="{{hasPrev}}" onclick="pick(1)"><text class="label">&lt;</text></div><div class="pageButton nextPage" if="{{hasNext}}" onclick="pick(2)"><text class="label">&gt;</text></div></div>
     </div>
     <text class="nextReview" if="{{phase === 'home'}}">{{nextReviewText}}</text>
     <div class="back" show="{{phase === 'quiz' || phase === 'feedback' || phase === 'idle' || phase === 'settings' || phase === 'lexicon' || phase === 'about' || phase === 'confirm'}}" onclick="back"><text class="label">返回</text></div>
@@ -95,11 +95,11 @@ export default {
   reset() {
     if(this.phase!=="confirm")return
     this.phase="resetting";this.action=""
-    storage.set({key:"cards-v1",value:"{}",success:()=>{this.cards={};this.queue=[];this.total=0;this.correct=0;this.settings();this.title="进度已清空"},fail:()=>{this.phase="confirm";this.title="清空失败";this.action="确认清空"}})
+    storage.set({key:"cards-v1",value:"{}",success:()=>{this.cards={};this.queue=[];this.total=0;this.correct=0;this.id=-1;this.right=-1;this.page=0;this.mastered=false;this.masteredCount=0;this.lexRows=[];this.settings();this.title="进度已清空"},fail:()=>{this.phase="confirm";this.title="清空失败";this.action="确认清空"}})
   },
   about() {
     this.phase="about";this.title="关于";this.word="词粒"
-    this.a="版本 0.5.11";this.b="作者：cvby";this.c="UI：无源流沙";this.action=""
+    this.a="版本 0.5.12";this.b="作者：cvby";this.c="UI：无源流沙";this.action=""
   },
   changeSetting(i) {
     if(i===3){this.about();return}
@@ -187,7 +187,7 @@ export default {
     this.phase='saving'
     storage.set({key:'cards-v1',value:JSON.stringify(updated),success:()=>{
       this.cards=updated;this.queue=this.queue.slice(1);this.correct+=good?1:0
-      this.pageStyle="background-color: #000000";this.pageStyle="background-color: "+(good?"#123A24":i===3?"#4A390B":"#481A20");this.title=good?"答对了":i===3?"不认识":"答错了";this.a=deck[this.id][1];this.b='';this.c='';this.action=this.queue.length?'下一词':'看结果';this.phase='feedback'
+      this.pageStyle="background-color: "+(good?"#123A24":i===3?"#4A390B":"#481A20");this.title=good?"答对了":i===3?"不认识":"答错了";this.a=deck[this.id][1];this.b='';this.c='';this.action=this.queue.length?'下一词':'看结果';this.phase='feedback'
     },fail:()=>{this.title='保存失败 · 请重试';this.phase='quiz'}})
   }
 }
@@ -201,18 +201,20 @@ export default {
 .nextReview { position:absolute; top:650px; width:320px; height:48px; text-align:center; color:#aaaaaa; font-size:26px; }
 .back { position:absolute; top:706px; left:58px; width:220px; height:82px; border-radius:36px; background-color:#262626; align-items:center; justify-content:center; }
 .secondary { width:250px; }
+.slot3.secondary { left:37px; }
 .primary { background-color:#0D6EFF; }
 .buttons { position:absolute; top:218px; left:6px; width:324px; height:450px; flex-direction:column; align-items:center; }
-.lex { position:absolute; top:82px; left:6px; width:324px; height:610px; flex-direction:column; align-items:center; }
-.lexScroll { width:324px; height:495px; flex-direction:column; }
+.lex { position:absolute; top:105px; left:6px; width:324px; height:587px; flex-direction:column; align-items:center; }
+.lexScroll { width:324px; height:431px; flex-direction:column; }
 .entry { width:316px; height:94px; margin-bottom:5px; border-radius:24px; padding-left:20px; flex-direction:column; justify-content:center; background-color:#262626; }
 .entryWord { color:#ffffff; font-size:38px; lines:1; }
 .entryDetail { color:#dddddd; font-size:32px; }
 .nav { width:324px; height:74px; flex-shrink:0; flex-direction:row; justify-content:space-between; align-items:center; }
+.navSpacer { width:150px; height:74px; flex-shrink:0; }
 .pageButton { width:150px; height:74px; flex-shrink:0; background-color:#262626; border-radius:36px; justify-content:center; align-items:center; }
 .answerOption { background-color:#0D6EFF; }
 .slot0 { position:absolute; top:0px; left:0px; }
 .slot1 { position:absolute; top:106px; left:0px; }
 .slot2 { position:absolute; top:212px; left:0px; }
-.slot3 { position:absolute; top:318px; left:25px; }
+.slot3 { position:absolute; top:318px; left:0px; }
 </style>
